@@ -1,0 +1,40 @@
+import os, sqlite3
+from pathlib import Path
+from .auth import hash_pw
+
+ROOT = Path(__file__).resolve().parent.parent
+DB_PATH = os.environ.get("EDI_DB", str(ROOT / "edi.db"))
+
+# name, state, lat, lon, population, access, hours, cost%, clean cooking, equity, solar_kw, cost_lakh
+DEMO = [
+    ("Demo Village A", "Demo State 1", 26.8, 80.9, 1200, 62, 9, 11, 25, 40, 80, 25),
+    ("Demo Village B", "Demo State 1", 26.5, 81.2, 800, 85, 16, 7, 55, 60, 40, 12),
+    ("Demo Village C", "Demo State 2", 23.1, 85.3, 450, 40, 5, 14, 12, 30, 60, 18),
+    ("Demo Village D", "Demo State 2", 22.9, 85.0, 2000, 95, 22, 4, 80, 75, 120, 40),
+]
+
+def conn():
+    c = sqlite3.connect(DB_PATH, timeout=15)
+    c.row_factory = sqlite3.Row
+    return c
+
+def init_db():
+    c = conn()
+    c.executescript((ROOT / "schema.sql").read_text())
+    # older databases: add the new energy columns if they are missing
+    have = {r["name"] for r in c.execute("PRAGMA table_info(villages)")}
+    for col, ddl in (("solar_kw", "REAL DEFAULT 0"), ("project_cost_lakh", "REAL DEFAULT 0"),
+                     ("expected_impact", "REAL DEFAULT 1")):
+        if col not in have:
+            c.execute(f"ALTER TABLE villages ADD COLUMN {col} {ddl}")
+    user, pw = os.environ.get("ADMIN_USER"), os.environ.get("ADMIN_PASSWORD", "")
+    if user and len(pw) >= 10 and not c.execute("SELECT 1 FROM users").fetchone():
+        c.execute("INSERT INTO users VALUES(?,?,?)", (user, hash_pw(pw), "admin"))
+    if os.environ.get("SEED_DEMO") == "1" and not c.execute("SELECT 1 FROM villages").fetchone():
+        for n, s, la, lo, p, a, r, f, h, e, kw, cost in DEMO:
+            c.execute("INSERT INTO villages(name,state,lat,lon,population,access_pct,supply_hours,"
+                      "cost_pct_income,clean_cooking_pct,equity_pct,solar_kw,project_cost_lakh,source,verified) "
+                      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
+                      (n, s, la, lo, p, a, r, f, h, e, kw, cost, "DEMO - fictional, not real data"))
+    c.commit()
+    c.close()
