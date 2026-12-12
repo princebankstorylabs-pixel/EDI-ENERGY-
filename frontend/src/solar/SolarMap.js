@@ -15,10 +15,12 @@ import {
 
 // Free Esri tiles (no API key needed). CARTO's basemaps now demand a key and draw an "API KEY REQUIRED" watermark, so they are not used any more.
 const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
+// NOTE: 'native' = highest zoom where Esri really has tiles for rural India. Beyond it Esri sends a "Map data not yet available" picture, so we stop asking for
+// new tiles there and Leaflet just enlarges the last good tile (maxZoom 18 still lets the person zoom in).
 const BASES = {
   // Map = Esri street map (its own English labels are part of the tiles, so no label overlay in English; Hindi mode uses the label-free light-grey base + our own Hindi labels)
-  map: { tiles: ESRI('World_Street_Map'), tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 19, nativeHi: 16 },
-  sat: { tiles: ESRI('World_Imagery'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#2f4a2a,#5b6b3c 50%,#1d3347)', ink: '#fff', alpha: 0.55, native: 19 },
+  map: { tiles: ESRI('World_Street_Map'), tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 16, nativeHi: 16 },
+  sat: { tiles: ESRI('World_Imagery'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#2f4a2a,#5b6b3c 50%,#1d3347)', ink: '#fff', alpha: 0.55, native: 17 },
   terrain: { tiles: ESRI('World_Terrain_Base'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#cdd5b4,#a99f84 55%,#9bc3d4)', ink: '#222', alpha: 0.65, native: 13 },
   light: { tiles: ESRI('Canvas/World_Light_Gray_Base'), labels: ESRI('Canvas/World_Light_Gray_Reference'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#f4f4f4,#dcdcdc)', ink: '#222', alpha: 0.72, native: 16 },
   dark: { tiles: ESRI('Canvas/World_Dark_Gray_Base'), labels: ESRI('Canvas/World_Dark_Gray_Reference'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#2b2b2b,#0d0d0d)', ink: '#fff', alpha: 0.8, native: 16 },
