@@ -17,9 +17,12 @@ import {
 const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
 // NOTE: 'native' = highest zoom where Esri really has tiles for rural India. Beyond it Esri sends a "Map data not yet available" picture, so we stop asking for
 // new tiles there and Leaflet just enlarges the last good tile (maxZoom 20 still lets the person zoom in).
+// MapTiler (needs a key). The key is public in any browser map, so in MapTiler > API keys > EDIT set "Allowed HTTP origins" to your site so nobody else can use it.
+const MT_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_MAPTILER_KEY) || 'CFDoniqNt2OYOFHnKo2d';
+const MT = n => `https://api.maptiler.com/maps/${n}/{z}/{x}/{y}.png?key=${MT_KEY}&language=en`;
 const BASES = {
   // Map = Esri street map (its own English labels are part of the tiles, so no label overlay in English; Hindi mode uses the label-free light-grey base + our own Hindi labels)
-  map: { tiles: ESRI('World_Street_Map'), tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 16, nativeHi: 16 },
+  map: { tiles: MT('streets-v2'), tileOpts: { tileSize: 512, zoomOffset: -1 }, tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: '© MapTiler © OpenStreetMap contributors', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 20, nativeHi: 16 },
   sat: { tiles: ESRI('World_Imagery'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#2f4a2a,#5b6b3c 50%,#1d3347)', ink: '#fff', alpha: 0.55, native: 17 },
   terrain: { tiles: ESRI('World_Terrain_Base'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#cdd5b4,#a99f84 55%,#9bc3d4)', ink: '#222', alpha: 0.65, native: 13 },
   light: { tiles: ESRI('Canvas/World_Light_Gray_Base'), labels: ESRI('Canvas/World_Light_Gray_Reference'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#f4f4f4,#dcdcdc)', ink: '#222', alpha: 0.72, native: 16 },
@@ -168,7 +171,7 @@ export default function SolarMap() {
     if (baseL.current) baseL.current.remove(); if (labL.current) labL.current.remove(); if (detL.current) { detL.current.remove(); detL.current = null; }
     let errs = 0; setTilesBad(false);
     const hi = lang !== 'en' && B.tilesHi;   // Hindi mode on the street map: use the label-free base so our Hindi labels are the only labels
-    const opt = { attribution: B.attr, maxNativeZoom: (hi ? B.nativeHi : B.native) || 18, maxZoom: 20, crossOrigin: false };
+    const opt = { attribution: B.attr, maxNativeZoom: (hi ? B.nativeHi : B.native) || 18, maxZoom: 20, crossOrigin: false, ...(hi ? {} : B.tileOpts) };
     baseL.current = L.tileLayer(hi ? B.tilesHi : B.tiles, opt).addTo(m);
     baseL.current.on('tileerror', () => { errs += 1; if (errs === 4) setTilesBad(true); });
     baseL.current.on('tileload', () => { if (errs && errs < 4) errs = 0; });
