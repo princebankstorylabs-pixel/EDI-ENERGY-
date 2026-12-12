@@ -19,7 +19,7 @@ const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/Map
 // new tiles there and Leaflet just enlarges the last good tile (maxZoom 20 still lets the person zoom in).
 const BASES = {
   // Map = Esri street map (its own English labels are part of the tiles, so no label overlay in English; Hindi mode uses the label-free light-grey base + our own Hindi labels)
-  map: { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: '© OpenStreetMap contributors', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 19, nativeHi: 16 },
+  map: { tiles: ESRI('World_Street_Map'), tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 16, nativeHi: 16 },
   sat: { tiles: ESRI('World_Imagery'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#2f4a2a,#5b6b3c 50%,#1d3347)', ink: '#fff', alpha: 0.55, native: 17 },
   terrain: { tiles: ESRI('World_Terrain_Base'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#cdd5b4,#a99f84 55%,#9bc3d4)', ink: '#222', alpha: 0.65, native: 13 },
   light: { tiles: ESRI('Canvas/World_Light_Gray_Base'), labels: ESRI('Canvas/World_Light_Gray_Reference'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#f4f4f4,#dcdcdc)', ink: '#222', alpha: 0.72, native: 16 },
@@ -93,7 +93,7 @@ async function geocode(q, lang, signal) {
 
 export default function SolarMap() {
   const { t, lang, theme, villages: rows } = useCtx();
-  const el = useRef(), map = useRef(), heat = useRef(), baseL = useRef(), labL = useRef(), ptsL = useRef(), vilL = useRef(), hiL = useRef(), pin = useRef();
+  const el = useRef(), map = useRef(), heat = useRef(), baseL = useRef(), labL = useRef(), ptsL = useRef(), vilL = useRef(), hiL = useRef(), detL = useRef(), pin = useRef();
   const touched = useRef(false), live = useRef({}), inputRef = useRef();
   const [layer, setLayer] = useState('ghi'), [base, setBase] = useState(theme === 'light' ? 'map' : 'dark'), [vlayer, setVlayer] = useState('edi');
   const [alpha, setAlpha] = useState(null), [query, setQuery] = useState(''), [open, setOpen] = useState(false), [msg, setMsg] = useState(''), [tilesBad, setTilesBad] = useState(false);
@@ -165,7 +165,7 @@ export default function SolarMap() {
   // ---- base style + labels ----
   useEffect(() => {
     const m = map.current; if (!m) return;
-    if (baseL.current) baseL.current.remove(); if (labL.current) labL.current.remove();
+    if (baseL.current) baseL.current.remove(); if (labL.current) labL.current.remove(); if (detL.current) { detL.current.remove(); detL.current = null; }
     let errs = 0; setTilesBad(false);
     const hi = lang !== 'en' && B.tilesHi;   // Hindi mode on the street map: use the label-free base so our Hindi labels are the only labels
     const opt = { attribution: B.attr, maxNativeZoom: (hi ? B.nativeHi : B.native) || 18, maxZoom: 20, crossOrigin: false };
@@ -173,6 +173,8 @@ export default function SolarMap() {
     baseL.current.on('tileerror', () => { errs += 1; if (errs === 4) setTilesBad(true); });
     baseL.current.on('tileload', () => { if (errs && errs < 4) errs = 0; });
     baseL.current.bringToBack();
+    // English map (Esri) is used for normal zooms. Only when zoomed right into streets (17+) do we lay OpenStreetMap on top, because Esri has no village streets there.
+    if (!hi && B.detail) detL.current = L.tileLayer(B.detail, { attribution: B.detailAttr, minZoom: B.detailFrom, maxNativeZoom: 19, maxZoom: 20, crossOrigin: false }).addTo(m);
     labL.current = lang === 'en' && B.labels ? L.tileLayer(B.labels, { ...opt, pane: 'labelsPane', attribution: '' }).addTo(m) : null;   // English labels only in English mode
   }, [base, lang]);
 
