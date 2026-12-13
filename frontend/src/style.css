@@ -299,6 +299,22 @@ body,.card,.sidebar,.topbar,.ai-panel,.settings-big,.modal,.cbox,input,select,te
 .sm-chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .sm-loc{position:absolute;z-index:1100;right:10px;bottom:104px;width:40px;height:40px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .sm-loc:hover{border-color:var(--pri);color:var(--pri)}
+.sm-lyr{position:absolute;z-index:1100;right:10px;bottom:152px;display:flex;flex-direction:column;align-items:center;gap:1px;width:40px;padding:5px 0 3px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:18px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.sm-lyr b{font-size:8.5px;font-weight:700;line-height:1.1;text-align:center}
+.sm-lyr:hover,.sm-lyr.on{border-color:var(--pri);color:var(--pri)}
+.sm-panel{position:absolute;z-index:1150;right:58px;bottom:152px;width:270px;max-width:calc(100% - 80px);background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;padding:12px;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+.sm-ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}
+.sm-ptiles{display:flex;gap:8px;flex-wrap:wrap}
+.sm-ptile{display:flex;flex-direction:column;align-items:center;gap:4px;width:76px;background:transparent;color:var(--tx);border:2px solid transparent;border-radius:12px;padding:6px 2px;font-size:12px;font-weight:600}
+.sm-ptile i{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:12px;background:rgba(128,128,128,.18);border:1px solid rgba(128,128,128,.35);font-style:normal;font-size:24px}
+.sm-ptile:hover{border-color:var(--bd)}
+.sm-ptile.on{border-color:var(--pri)}
+.sm-ptile.on i{background:rgba(249,115,22,.18)}
+.sm-pn{display:block;margin-top:10px;font-size:11.5px;line-height:1.35}
+.sm-measbar{position:absolute;z-index:1200;left:50%;transform:translateX(-50%);top:76px;display:flex;align-items:center;gap:10px;background:var(--card);color:var(--tx);border:1px solid var(--pri);border-radius:12px;padding:8px 12px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.4);max-width:calc(100% - 24px)}
+.sm-measbar button{background:rgba(128,128,128,.2);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600}
+.sm-measbar button:last-child{background:var(--pri);border-color:var(--pri);color:#fff}
+.sm-measuring,.sm-measuring .leaflet-interactive{cursor:crosshair}
 .sm-bases{position:absolute;z-index:1100;left:12px;bottom:26px;display:flex;gap:6px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:6px;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:calc(100% - 24px);overflow-x:auto}
 .sm-base{display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;border:2px solid transparent;border-radius:10px;padding:3px;color:var(--tx);font-size:11px;font-weight:600}
 .sm-base i{display:block;width:46px;height:34px;border-radius:7px;border:1px solid rgba(128,128,128,.4)}
@@ -356,5 +372,7 @@ body,.card,.sidebar,.topbar,.ai-panel,.settings-big,.modal,.cbox,input,select,te
   .sm-chips{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:4px;scrollbar-width:none}
   .sm-legend{left:12px;right:auto;bottom:104px;width:200px}
   .sm-loc{bottom:104px}
+  .sm-lyr{bottom:152px}
+  .sm-panel{right:10px;bottom:200px;max-width:calc(100% - 20px)}
   .sm-base i{width:38px;height:28px}
 }
