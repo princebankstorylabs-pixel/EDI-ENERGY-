@@ -1,4 +1,4 @@
-// India Solar Energy Map (Google-Maps style). Plain JS (no JSX) on purpose: it is easy to syntax-check without a build.
+d// India Solar Energy Map (Google-Maps style). Plain JS (no JSX) on purpose: it is easy to syntax-check without a build.
 //  * 5 solar map types (radiation, direct sun, PV potential, sunshine hours, temperature) drawn as one smooth colour surface + value pills
 //  * 5 base styles (Map, Satellite, Terrain, Light, Dark). Every base is label-free; labels are either Esri's English labels (language English)
 //    or OUR OWN Hindi labels (language Hindi), so the whole map speaks ONE language and never mixes Urdu / Chinese / Arabic names.
@@ -29,7 +29,7 @@ const OVERLAYS = {
 const OV_ORDER = ['terrain', 'bike', 'transit'], OV_ICON = { terrain: '⛰️', bike: '🚲', transit: '🚆' };
 const BASES = {
   // Map = Esri street map (its own English labels are part of the tiles, so no label overlay in English; Hindi mode uses the label-free light-grey base + our own Hindi labels)
-  map: { tiles: MT('streets-v2'), tileOpts: { tileSize: 512, zoomOffset: -1 }, tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: '© MapTiler © OpenStreetMap contributors', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 20, nativeHi: 16 },
+  map: { tiles: MT('basic-v2'), tileOpts: { tileSize: 512, zoomOffset: -1 }, tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: '© MapTiler © OpenStreetMap contributors', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 20, nativeHi: 16 },
   sat: { tiles: ESRI('World_Imagery'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#2f4a2a,#5b6b3c 50%,#1d3347)', ink: '#fff', alpha: 0.55, native: 17 },
   terrain: { tiles: ESRI('World_Terrain_Base'), labels: ESRI('Reference/World_Boundaries_and_Places'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#cdd5b4,#a99f84 55%,#9bc3d4)', ink: '#222', alpha: 0.65, native: 13 },
   light: { tiles: ESRI('Canvas/World_Light_Gray_Base'), labels: ESRI('Canvas/World_Light_Gray_Reference'), attr: 'Tiles © Esri', sw: 'linear-gradient(135deg,#f4f4f4,#dcdcdc)', ink: '#222', alpha: 0.72, native: 16 },
