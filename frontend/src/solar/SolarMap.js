@@ -20,6 +20,13 @@ const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/Map
 // MapTiler (needs a key). The key is public in any browser map, so in MapTiler > API keys > EDIT set "Allowed HTTP origins" to your site so nobody else can use it.
 const MT_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_MAPTILER_KEY) || 'HaKfYjRhhaNACdaXXeF5';
 const MT = n => `https://api.maptiler.com/maps/${n}/{z}/{x}/{y}.png?key=${MT_KEY}&language=en`;
+// Extra map layers (free, no key). Each one is switched on/off from the Layers panel on the map.
+const OVERLAYS = {
+  terrain: { url: ESRI('Elevation/World_Hillshade'), opt: { maxNativeZoom: 16, opacity: 0.6, attribution: 'Relief © Esri' } },
+  bike: { url: 'https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png', opt: { maxNativeZoom: 18, opacity: 0.95, attribution: 'Cycling routes © Waymarked Trails, OpenStreetMap contributors' } },
+  transit: { url: 'https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', opt: { maxNativeZoom: 19, subdomains: 'abc', attribution: 'Railways © OpenRailwayMap, OpenStreetMap contributors' } },
+};
+const OV_ORDER = ['terrain', 'bike', 'transit'], OV_ICON = { terrain: '⛰️', bike: '🚲', transit: '🚆' };
 const BASES = {
   // Map = Esri street map (its own English labels are part of the tiles, so no label overlay in English; Hindi mode uses the label-free light-grey base + our own Hindi labels)
   map: { tiles: MT('streets-v2'), tileOpts: { tileSize: 512, zoomOffset: -1 }, tilesHi: ESRI('Canvas/World_Light_Gray_Base'), labels: null, attr: '© MapTiler © OpenStreetMap contributors', sw: 'linear-gradient(135deg,#e9efe3,#bcd9ea)', ink: '#222', alpha: 0.72, native: 20, nativeHi: 16 },
@@ -96,10 +103,11 @@ async function geocode(q, lang, signal) {
 
 export default function SolarMap() {
   const { t, lang, theme, villages: rows } = useCtx();
-  const el = useRef(), map = useRef(), heat = useRef(), baseL = useRef(), labL = useRef(), ptsL = useRef(), vilL = useRef(), hiL = useRef(), detL = useRef(), pin = useRef();
+  const el = useRef(), map = useRef(), heat = useRef(), baseL = useRef(), labL = useRef(), ptsL = useRef(), vilL = useRef(), hiL = useRef(), detL = useRef(), pin = useRef(), ovL = useRef({}), measL = useRef(null), meas = useRef({ on: false, pts: [] });
   const touched = useRef(false), live = useRef({}), inputRef = useRef();
   const [layer, setLayer] = useState('ghi'), [base, setBase] = useState(theme === 'light' ? 'map' : 'dark'), [vlayer, setVlayer] = useState('edi');
   const [alpha, setAlpha] = useState(null), [query, setQuery] = useState(''), [open, setOpen] = useState(false), [msg, setMsg] = useState(''), [tilesBad, setTilesBad] = useState(false);
+  const [ov, setOv] = useState({ terrain: false, bike: false, transit: false }), [panel, setPanel] = useState(false), [measOn, setMeasOn] = useState(false), [measKm, setMeasKm] = useState(0);
   const [sugg, setSugg] = useState({ local: [], online: [], busy: false, err: false });
   const def = LAYER_BY_KEY[layer], B = BASES[base], opacity = alpha ?? B.alpha;
   live.current = { t, lang, layer, rows };
@@ -150,7 +158,21 @@ export default function SolarMap() {
       c.toggle('sm-z5', z >= 5); c.toggle('sm-z6', z >= 6); c.toggle('sm-st', z >= 5 && z <= 8); c.toggle('sm-co', z <= 6);
     };
     zoomClass(); m.on('zoomend', zoomClass);
-    m.on('click', e => showAt(e.latlng.lat, e.latlng.lng, '', null, false));
+    m.createPane('ovPane'); m.getPane('ovPane').style.zIndex = 420; m.getPane('ovPane').style.pointerEvents = 'none';
+    measL.current = L.layerGroup().addTo(m);
+    m.on('click', e => {
+      if (meas.current.on) {   // measuring: every click adds a point to the line
+        meas.current.pts.push(e.latlng);
+        const pts = meas.current.pts;
+        measL.current.clearLayers();
+        if (pts.length > 1) L.polyline(pts, { color: '#f97316', weight: 4, dashArray: '8 6', pane: 'pillsPane', interactive: false }).addTo(measL.current);
+        pts.forEach(q => L.circleMarker(q, { radius: 5, color: '#fff', weight: 2, fillColor: '#f97316', fillOpacity: 1, pane: 'pillsPane', interactive: false }).addTo(measL.current));
+        let d = 0; for (let i = 1; i < pts.length; i++) d += m.distance(pts[i - 1], pts[i]);
+        setMeasKm(d / 1000);
+        return;
+      }
+      showAt(e.latlng.lat, e.latlng.lng, '', null, false);
+    });
     let fitted = false;   // fit the whole of India once the box has a real size (leaves room for the search bar above and the legend below)
     const fit = () => {
       const sz = m.getSize();
@@ -180,6 +202,25 @@ export default function SolarMap() {
     if (!hi && B.detail) detL.current = L.tileLayer(B.detail, { attribution: B.detailAttr, minZoom: B.detailFrom, maxNativeZoom: 19, maxZoom: 20, crossOrigin: false }).addTo(m);
     labL.current = lang === 'en' && B.labels ? L.tileLayer(B.labels, { ...opt, pane: 'labelsPane', attribution: '' }).addTo(m) : null;   // English labels only in English mode
   }, [base, lang]);
+
+  // ---- extra layers (terrain relief, cycling routes, railways) ----
+  useEffect(() => {
+    const m = map.current; if (!m) return;
+    for (const k of OV_ORDER) {
+      const on = !!ov[k], cur = ovL.current[k];
+      if (on && !cur) ovL.current[k] = L.tileLayer(OVERLAYS[k].url, { maxZoom: 20, crossOrigin: false, pane: 'ovPane', ...OVERLAYS[k].opt }).addTo(m);
+      if (!on && cur) { cur.remove(); ovL.current[k] = null; }
+    }
+  }, [ov]);
+
+  // ---- measure tool ----
+  useEffect(() => {
+    meas.current.on = measOn;
+    const m = map.current; if (!m) return;
+    m.getContainer().classList.toggle('sm-measuring', measOn);
+    if (!measOn) { meas.current.pts = []; if (measL.current) measL.current.clearLayers(); setMeasKm(0); }
+    else { const old = pin.current; pin.current = null; if (old) old.remove(); m.closePopup(); }
+  }, [measOn]);
 
   // ---- keep the base in step with the app theme until the person picks one ----
   useEffect(() => { if (!touched.current) setBase(theme === 'light' ? 'map' : 'dark'); }, [theme]);
@@ -293,6 +334,20 @@ export default function SolarMap() {
         h('div', { className: 'sm-chips', role: 'tablist', 'aria-label': t('m.layers') },
           LAYER_DEFS.map(d => h('button', { key: d.key, type: 'button', role: 'tab', 'aria-selected': layer === d.key, className: 'sm-chip' + (layer === d.key ? ' on' : ''), onClick: () => setLayer(d.key) },
             h('span', null, d.icon), ' ', t('m.l.' + d.key))))),
+      h('button', { type: 'button', className: 'sm-lyr' + (panel ? ' on' : ''), onClick: () => setPanel(v => !v), title: t('m.mapdet'), 'aria-label': t('m.mapdet'), 'aria-expanded': panel }, h('span', { 'aria-hidden': true }, '🗺️'), h('b', null, t('m.mapdet'))),
+      panel ? h('div', { className: 'sm-panel', role: 'group', 'aria-label': t('m.mapdet') },
+        h('div', { className: 'sm-ph' }, h('b', null, t('m.mapdet')), h('button', { type: 'button', className: 'sm-x', 'aria-label': t('m.clear'), onClick: () => setPanel(false) }, '✕')),
+        h('div', { className: 'sm-ptiles' },
+          OV_ORDER.map(k => h('button', { key: k, type: 'button', className: 'sm-ptile' + (ov[k] ? ' on' : ''), 'aria-pressed': !!ov[k], onClick: () => setOv(o => ({ ...o, [k]: !o[k] })) },
+            h('i', null, OV_ICON[k]), h('span', null, t('m.o.' + k))))),
+        h('div', { className: 'sm-ph', style: { marginTop: 10 } }, h('b', null, t('m.tools'))),
+        h('div', { className: 'sm-ptiles' },
+          h('button', { type: 'button', className: 'sm-ptile' + (measOn ? ' on' : ''), 'aria-pressed': measOn, onClick: () => { setMeasOn(v => !v); setPanel(false); } }, h('i', null, '📏'), h('span', null, t('m.o.measure')))),
+        h('small', { className: 'muted sm-pn' }, t('m.o.note'))) : null,
+      measOn ? h('div', { className: 'sm-measbar', role: 'status' },
+        h('span', null, '📏 ', measKm ? t('m.meas.dist') + ': ' : t('m.meas.hint'), measKm ? h('b', null, measKm < 1 ? Math.round(measKm * 1000) + ' m' : measKm.toFixed(2) + ' ' + t('m.km')) : null),
+        h('button', { type: 'button', onClick: () => { meas.current.pts = []; if (measL.current) measL.current.clearLayers(); setMeasKm(0); } }, t('m.meas.clear')),
+        h('button', { type: 'button', onClick: () => setMeasOn(false) }, t('m.meas.done'))) : null,
       h('button', { type: 'button', className: 'sm-loc', onClick: locate, title: t('m.locate'), 'aria-label': t('m.locate') }, '◎'),
       h('div', { className: 'sm-bases', role: 'group', 'aria-label': t('m.base') },
         BASE_ORDER.map(k => h('button', { key: k, type: 'button', className: 'sm-base' + (base === k ? ' on' : ''), 'aria-pressed': base === k, onClick: () => { touched.current = true; setBase(k); } },
