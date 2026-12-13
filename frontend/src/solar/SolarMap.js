@@ -18,7 +18,7 @@ const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/Map
 // NOTE: 'native' = highest zoom where Esri really has tiles for rural India. Beyond it Esri sends a "Map data not yet available" picture, so we stop asking for
 // new tiles there and Leaflet just enlarges the last good tile (maxZoom 20 still lets the person zoom in).
 // MapTiler (needs a key). The key is public in any browser map, so in MapTiler > API keys > EDIT set "Allowed HTTP origins" to your site so nobody else can use it.
-const MT_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_MAPTILER_KEY) || 'CFDoniqNt2OYOFHnKo2d';
+const MT_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_MAPTILER_KEY) || 'HaKfYjRhhaNACdaXXeF5';
 const MT = n => `https://api.maptiler.com/maps/${n}/{z}/{x}/{y}.png?key=${MT_KEY}&language=en`;
 const BASES = {
   // Map = Esri street map (its own English labels are part of the tiles, so no label overlay in English; Hindi mode uses the label-free light-grey base + our own Hindi labels)
