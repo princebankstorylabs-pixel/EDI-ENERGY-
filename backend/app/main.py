@@ -466,6 +466,11 @@ def ask(a: Ask, u=Depends(require_user)):
     except llm.LLMError as e:
         raise HTTPException(502, f"AI service problem: {e}")
 
+@app.get("/api/ai/status")
+def ai_status(u=Depends(require_user)):
+    """Is an AI API key configured on the server? (never returns the key itself)"""
+    return {"enabled": llm.enabled(), "provider": llm.provider()}
+
 @app.post("/api/ai/attach")
 async def ai_attach(file: UploadFile = File(...), question: str = Query("", max_length=500), u=Depends(require_user)):
     data = await file.read(ai_engine.MAX_BYTES + 1)
