@@ -111,7 +111,7 @@ export default function SolarMap() {
   const [ov, setOv] = useState({ terrain: false, bike: false, transit: false }), [panel, setPanel] = useState(false), [measOn, setMeasOn] = useState(false), [measKm, setMeasKm] = useState(0);
   const [names, setNames] = useState(true), [namesSt, setNamesSt] = useState('ok'), pnRef = useRef(null);
   const [sugg, setSugg] = useState({ local: [], online: [], busy: false, err: false });
-  const def = LAYER_BY_KEY[layer], B = BASES[base], opacity = alpha ?? B.alpha;
+  const def = LAYER_BY_KEY[layer], B = BASES[base], opacity = alpha ?? 0;   // colour overlay starts at 0 (hidden); the person raises the slider to see it
   live.current = { t, lang, layer, rows, skipBig: lang === 'en' && !!BASES[base].labels };
   // MapTiler's English street map already prints place names; everywhere else (Hindi, satellite, terrain, light, dark) we add our own village/town/city names
   const namesOn = names && (base !== 'map' || lang !== 'en' || tilesBad);
@@ -366,7 +366,7 @@ export default function SolarMap() {
         h('div', { className: 'sm-lt' }, h('b', null, t('m.l.' + layer)), h('small', null, t('m.u.' + layer))),
         h('div', { className: 'sm-bar', style: { background: gradientCss(def) } }),
         h('div', { className: 'sm-ends' }, h('span', null, t('m.low') + ' ' + def.domain[0]), h('span', null, t('m.high') + ' ' + def.domain[1] + '+')),
-        h('label', { className: 'sm-op' }, h('span', null, t('m.opacity')), h('input', { type: 'range', min: 15, max: 100, value: Math.round(opacity * 100), onChange: e => setAlpha(+e.target.value / 100) }))),
+        h('label', { className: 'sm-op' }, h('span', null, t('m.opacity') + ' ' + Math.round(opacity * 100) + '%'), h('input', { type: 'range', min: 0, max: 100, value: Math.round(opacity * 100), onChange: e => setAlpha(+e.target.value / 100) }))),
       msg ? h('div', { className: 'sm-toast', role: 'status' }, msg) : null,
       namesOn && namesSt === 'err' ? h('div', { className: 'sm-toast warn', role: 'status' }, t('m.names.err')) : null,
       namesOn && namesSt === 'busy' ? h('div', { className: 'sm-hint sm-namesbusy' }, t('m.names.busy')) : null,
