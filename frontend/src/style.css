@@ -342,6 +342,8 @@ body,.card,.sidebar,.topbar,.ai-panel,.settings-big,.modal,.cbox,input,select,te
 .sm-lab-wrap{background:none!important;border:0!important}
 .sm-lab{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:700;color:#1d2b36;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff;letter-spacing:.2px}
 .sm-b-dark .sm-lab,.sm-b-sat .sm-lab{color:#f1f1f1;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000}
+.sm-lab-pl{font-size:11px;font-weight:600}.sm-pl-city{font-size:14px;font-weight:700}.sm-pl-town{font-size:12.5px;font-weight:700}
+.sm-namesbusy{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);z-index:800;background:rgba(0,0,0,.7);color:#fff;padding:4px 10px;border-radius:12px;font-size:12px;pointer-events:none}
 .sm-lab-state{display:none;font-size:11.5px;opacity:.9}.sm-st .sm-lab-state{display:block}
 .sm-lab-country{display:none;font-size:14px;letter-spacing:1px}.sm-co .sm-lab-country{display:block}
 .sm-lab-sea{display:none;font-size:13px;font-style:italic;opacity:.8}.sm-co .sm-lab-sea{display:block}
