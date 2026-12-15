@@ -1,4 +1,4 @@
-d// India Solar Energy Map (Google-Maps style). Plain JS (no JSX) on purpose: it is easy to syntax-check without a build.
+// India Solar Energy Map (Google-Maps style). Plain JS (no JSX) on purpose: it is easy to syntax-check without a build.
 //  * 5 solar map types (radiation, direct sun, PV potential, sunshine hours, temperature) drawn as one smooth colour surface + value pills
 //  * 5 base styles (Map, Satellite, Terrain, Light, Dark). Every base is label-free; labels are either Esri's English labels (language English)
 //    or OUR OWN Hindi labels (language Hindi), so the whole map speaks ONE language and never mixes Urdu / Chinese / Arabic names.
@@ -9,6 +9,7 @@ import L from 'leaflet';
 import { useCtx } from '../ctx.js';
 import { esc } from '../lib.js';
 import { COLOR } from '../components/ui.jsx';
+import { createPlaceNames } from './placeNames.js';
 import {
   INDIA, ISLANDS, LABELS, LAYER_BY_KEY, LAYER_DEFS, PLACES, colorAt, cssColor, estimate, fmt, gradientCss, inIndia, placeName, ranking, searchPlaces, stateName,
 } from './atlas.js';
@@ -108,9 +109,12 @@ export default function SolarMap() {
   const [layer, setLayer] = useState('ghi'), [base, setBase] = useState(theme === 'light' ? 'map' : 'dark'), [vlayer, setVlayer] = useState('edi');
   const [alpha, setAlpha] = useState(null), [query, setQuery] = useState(''), [open, setOpen] = useState(false), [msg, setMsg] = useState(''), [tilesBad, setTilesBad] = useState(false);
   const [ov, setOv] = useState({ terrain: false, bike: false, transit: false }), [panel, setPanel] = useState(false), [measOn, setMeasOn] = useState(false), [measKm, setMeasKm] = useState(0);
+  const [names, setNames] = useState(true), [namesSt, setNamesSt] = useState('ok'), pnRef = useRef(null);
   const [sugg, setSugg] = useState({ local: [], online: [], busy: false, err: false });
   const def = LAYER_BY_KEY[layer], B = BASES[base], opacity = alpha ?? B.alpha;
-  live.current = { t, lang, layer, rows };
+  live.current = { t, lang, layer, rows, skipBig: lang === 'en' && !!BASES[base].labels };
+  // MapTiler's English street map already prints place names; everywhere else (Hindi, satellite, terrain, light, dark) we add our own village/town/city names
+  const namesOn = names && (base !== 'map' || lang !== 'en' || tilesBad);
   const located = useMemo(() => rows.filter(r => r.lat != null && r.lon != null), [rows]);
 
   // ---- popups ----
@@ -173,6 +177,7 @@ export default function SolarMap() {
       }
       showAt(e.latlng.lat, e.latlng.lng, '', null, false);
     });
+    pnRef.current = createPlaceNames(m, () => ({ lang: live.current.lang, skipBig: live.current.skipBig }), st => setNamesSt(st));
     let fitted = false;   // fit the whole of India once the box has a real size (leaves room for the search bar above and the legend below)
     const fit = () => {
       const sz = m.getSize();
@@ -184,7 +189,7 @@ export default function SolarMap() {
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { m.invalidateSize(); fit(); }) : null;
     if (ro) ro.observe(el.current);
     const tm = setTimeout(() => { m.invalidateSize(); fit(); }, 50);
-    return () => { clearTimeout(tm); if (ro) ro.disconnect(); m.remove(); map.current = null; };
+    return () => { clearTimeout(tm); if (ro) ro.disconnect(); if (pnRef.current) { pnRef.current.destroy(); pnRef.current = null; } m.remove(); map.current = null; };
   }, [showAt]);
 
   // ---- base style + labels ----
@@ -202,6 +207,10 @@ export default function SolarMap() {
     if (!hi && B.detail) detL.current = L.tileLayer(B.detail, { attribution: B.detailAttr, minZoom: B.detailFrom, maxNativeZoom: 19, maxZoom: 20, crossOrigin: false }).addTo(m);
     labL.current = lang === 'en' && B.labels ? L.tileLayer(B.labels, { ...opt, pane: 'labelsPane', attribution: '' }).addTo(m) : null;   // English labels only in English mode
   }, [base, lang]);
+
+  // ---- village / town / city names ----
+  useEffect(() => { if (pnRef.current) { pnRef.current.set(namesOn); } }, [namesOn]);
+  useEffect(() => { if (pnRef.current && namesOn) pnRef.current.refresh(); }, [lang, base, namesOn]);
 
   // ---- extra layers (terrain relief, cycling routes, railways) ----
   useEffect(() => {
@@ -339,7 +348,8 @@ export default function SolarMap() {
         h('div', { className: 'sm-ph' }, h('b', null, t('m.mapdet')), h('button', { type: 'button', className: 'sm-x', 'aria-label': t('m.clear'), onClick: () => setPanel(false) }, '✕')),
         h('div', { className: 'sm-ptiles' },
           OV_ORDER.map(k => h('button', { key: k, type: 'button', className: 'sm-ptile' + (ov[k] ? ' on' : ''), 'aria-pressed': !!ov[k], onClick: () => setOv(o => ({ ...o, [k]: !o[k] })) },
-            h('i', null, OV_ICON[k]), h('span', null, t('m.o.' + k))))),
+            h('i', null, OV_ICON[k]), h('span', null, t('m.o.' + k)))),
+          h('button', { type: 'button', className: 'sm-ptile' + (names ? ' on' : ''), 'aria-pressed': names, onClick: () => setNames(v => !v) }, h('i', null, '🏷️'), h('span', null, t('m.o.names')))),
         h('div', { className: 'sm-ph', style: { marginTop: 10 } }, h('b', null, t('m.tools'))),
         h('div', { className: 'sm-ptiles' },
           h('button', { type: 'button', className: 'sm-ptile' + (measOn ? ' on' : ''), 'aria-pressed': measOn, onClick: () => { setMeasOn(v => !v); setPanel(false); } }, h('i', null, '📏'), h('span', null, t('m.o.measure')))),
@@ -358,6 +368,8 @@ export default function SolarMap() {
         h('div', { className: 'sm-ends' }, h('span', null, t('m.low') + ' ' + def.domain[0]), h('span', null, t('m.high') + ' ' + def.domain[1] + '+')),
         h('label', { className: 'sm-op' }, h('span', null, t('m.opacity')), h('input', { type: 'range', min: 15, max: 100, value: Math.round(opacity * 100), onChange: e => setAlpha(+e.target.value / 100) }))),
       msg ? h('div', { className: 'sm-toast', role: 'status' }, msg) : null,
+      namesOn && namesSt === 'err' ? h('div', { className: 'sm-toast warn', role: 'status' }, t('m.names.err')) : null,
+      namesOn && namesSt === 'busy' ? h('div', { className: 'sm-hint sm-namesbusy' }, t('m.names.busy')) : null,
       tilesBad ? h('div', { className: 'sm-toast warn', role: 'status' }, t('m.tiles')) : null),
     h('div', { className: 'sm-info' },
       h('div', { className: 'card' }, h('h3', null, h('span', null, def.icon), ' ', t('m.l.' + layer), ' (', t('m.u.' + layer), ')'), h('p', null, t('m.d.' + layer)),
