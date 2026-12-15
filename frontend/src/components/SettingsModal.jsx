@@ -15,12 +15,12 @@ export const FONTS = {
 export default function SettingsModal({ onClose, onHome }) {
   const { api, t, toast, user, isAdmin, canEdit, reloadVillages, prefs, setPrefs, logout } = useCtx();
   const TABS = [['general', 'st.general'], ['account', 'st.account'], ['data', 'st.data'], ['backup', 'st.backup'], ['ai', 'st.ai'], ['help', 'st.help'], ['about', 'st.about']];
-  const [tab, setTab] = useState('general'), [filter, setFilter] = useState('');
+  const [tab, setTab] = useState('general'), [filter, setFilter] = useState(''), [apiSt, setApiSt] = useState(null);
   const [d, setD] = useState({ theme: prefs.theme, lang: prefs.lang, font: prefs.font, size: prefs.size });
   const [o, setO] = useState(''), [n, setN] = useState(''), [err, setErr] = useState(''), [msg, setMsg] = useState(''), [backups, setBackups] = useState([]);
   useEffect(() => { const f = e => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onClose]);
   const loadBackups = () => isAdmin && api.get('/backups').then(setBackups).catch(() => {});
-  useEffect(() => { if (tab === 'backup') loadBackups(); }, [tab]);
+  useEffect(() => { if (tab === 'backup') loadBackups(); if (tab === 'ai') api.get('/ai/status').then(setApiSt).catch(() => setApiSt({ enabled: false })); }, [tab]);
   const tabs = TABS.filter(([, k]) => !filter || t(k).toLowerCase().includes(filter.toLowerCase()));
 
   const saveGeneral = () => { setPrefs(d); toast(t('saved')); };
@@ -64,6 +64,7 @@ export default function SettingsModal({ onClose, onHome }) {
       <div style={{ marginTop: 14 }}>{backups.length ? [...backups].reverse().map(b => <div key={b} className="srow"><span>{b}</span><button className="g" onClick={() => rest(b)}>{t('restore')}</button></div>) : <p className="stext">{t('noBackups')}</p>}</div>
       {msg && <p className="err">{msg}</p>}</> : <p className="stext">{t('adminOnly')}</p>,
     ai: () => <>
+      <div className="srow"><span>{t('ai.api')}</span><b>{apiSt ? (apiSt.enabled ? `${t('ai.apiOn')} (${apiSt.provider})` : t('ai.apiOff')) : '…'}</b></div>
       <div className="srow"><span>{t('showMeta')}</span><input type="checkbox" checked={prefs.meta} onChange={e => setPrefs({ meta: e.target.checked })} /></div>
       <div className="srow"><span>{t('clearChats')}</span><button className="g" onClick={clr}>{t('clearBtn')}</button></div>
       <p className="stext" style={{ marginTop: 12 }}>{t('aiNote')}</p></>,
