@@ -52,6 +52,15 @@ def require_user(authorization: str = Header("")):
         if not row:
             raise ValueError
         data["r"] = row["role"]
+        # the owner can list their own e-mail(s) in ADMIN_EMAILS (server setting, comma separated): those accounts are always admin
+        admins = {x.strip().lower() for x in os.environ.get("ADMIN_EMAILS", "").split(",") if x.strip()}
+        if admins and data["u"].lower() in admins and data["r"] != "admin":
+            c2 = db.conn()
+            try:
+                c2.execute("UPDATE users SET role='admin' WHERE username=?", (data["u"],)); c2.commit()
+            finally:
+                c2.close()
+            data["r"] = "admin"
         return data
     except Exception:
         raise HTTPException(401, "Not authenticated")

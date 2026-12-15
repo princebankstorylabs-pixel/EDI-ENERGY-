@@ -103,7 +103,7 @@ async function geocode(q, lang, signal) {
 }
 
 export default function SolarMap() {
-  const { t, lang, theme, villages: rows } = useCtx();
+  const { t, lang, theme, villages: rows, api } = useCtx();
   const el = useRef(), map = useRef(), heat = useRef(), baseL = useRef(), labL = useRef(), ptsL = useRef(), vilL = useRef(), hiL = useRef(), detL = useRef(), pin = useRef(), ovL = useRef({}), measL = useRef(null), meas = useRef({ on: false, pts: [] });
   const touched = useRef(false), live = useRef({}), inputRef = useRef();
   const [layer, setLayer] = useState('ghi'), [base, setBase] = useState(theme === 'light' ? 'map' : 'dark'), [vlayer, setVlayer] = useState('edi');
@@ -112,7 +112,7 @@ export default function SolarMap() {
   const [names, setNames] = useState(true), [namesSt, setNamesSt] = useState('ok'), pnRef = useRef(null);
   const [sugg, setSugg] = useState({ local: [], online: [], busy: false, err: false });
   const def = LAYER_BY_KEY[layer], B = BASES[base], opacity = alpha ?? 0;   // colour overlay starts at 0 (hidden); the person raises the slider to see it
-  live.current = { t, lang, layer, rows, skipBig: lang === 'en' && !!BASES[base].labels };
+  live.current = { t, lang, layer, rows, api, skipBig: lang === 'en' && !!BASES[base].labels };
   // MapTiler's English street map already prints place names; everywhere else (Hindi, satellite, terrain, light, dark) we add our own village/town/city names
   const namesOn = names && (base !== 'map' || lang !== 'en' || tilesBad);
   const located = useMemo(() => rows.filter(r => r.lat != null && r.lon != null), [rows]);
@@ -177,7 +177,8 @@ export default function SolarMap() {
       }
       showAt(e.latlng.lat, e.latlng.lng, '', null, false);
     });
-    pnRef.current = createPlaceNames(m, () => ({ lang: live.current.lang, skipBig: live.current.skipBig }), st => setNamesSt(st));
+    pnRef.current = createPlaceNames(m, () => ({ lang: live.current.lang, skipBig: live.current.skipBig }), st => setNamesSt(st),
+      (types, b, signal) => live.current.api(`/places?s=${b.getSouth().toFixed(4)}&w=${b.getWest().toFixed(4)}&n=${b.getNorth().toFixed(4)}&e=${b.getEast().toFixed(4)}&types=${types.join(',')}`, { signal }).then(r => r.json()).then(j => j.elements));
     let fitted = false;   // fit the whole of India once the box has a real size (leaves room for the search bar above and the legend below)
     const fit = () => {
       const sz = m.getSize();

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCtx } from '../ctx.js';
 import { downloadBlob } from '../lib.js';
 import { BOLT } from './Logo.jsx';
+import AddData from './AddData.jsx';
 
 const KEY = 'edi_threads';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -34,13 +35,20 @@ function WorkTab() {
     return { title: t('w.state'), cols: ['State', 'Villages', 'Population', 'EDI'], rows: r.map(x => [x.state, x.villages, x.population, x.edi]) }; });
   const brief = () => run(async () => { if (!vid) throw new Error(t('w.pick')); const r = await api.get(`/villages/${vid}/brief`);
     return { title: t('w.brief'), text: r.answer, note: `${r.type} · confidence: ${r.confidence} · ${r.limitations}` }; });
+  const alerts = () => run(async () => { const r = await api.get('/alerts');
+    return { title: t('w.alerts'), cols: ['Village', 'State', 'Severity', 'Problem'], rows: r.alerts.slice(0, 10).map(a => [a.village, a.state, a.severity, a.title]), note: r.note }; });
+  const quality = () => run(async () => { const r = await api.get('/data-quality');
+    return { title: t('w.quality'), cols: ['Records', 'Rated', 'Coverage %', 'Verified', 'With source'], rows: [[r.records, r.rated, r.coverage_pct, r.verified, r.with_source]], note: `Latest data: ${r.latest_data_date}` }; });
   const exp = async () => { try { downloadBlob(await (await api('/villages/export')).blob(), 'edi_villages.csv'); } catch (e) { toast(e.message); } };
   return (<div className="ai-wrap"><div className="workgrid">
     <div className="work"><h4>{t('w.rank')}</h4><p>{t('w.rankd')}</p><button className="b" disabled={busy} onClick={rank}>{t('w.run')}</button></div>
     <div className="work"><h4>{t('w.budget')}</h4><p>{t('w.budgetd')}</p><input type="number" min="1" value={budget} onChange={e => setBudget(e.target.value)} aria-label={t('w.budgetIn')} /><button className="b" disabled={busy} onClick={plan}>{t('w.run')}</button></div>
     <div className="work"><h4>{t('w.state')}</h4><p>{t('w.stated')}</p><button className="b" disabled={busy} onClick={states}>{t('w.run')}</button></div>
     <div className="work"><h4>{t('w.brief')}</h4><p>{t('w.briefd')}</p><select value={vid} onChange={e => setVid(e.target.value)}><option value="">{t('w.pick')}</option>{villages.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select><button className="b" disabled={busy} onClick={brief}>{t('w.run')}</button></div>
-    <div className="work"><h4>{t('w.export')}</h4><p>{t('w.exportd')}</p><button className="g" onClick={exp}>CSV</button></div></div>
+    <div className="work"><h4>{t('w.alerts')}</h4><p>{t('w.alertsd')}</p><button className="b" disabled={busy} onClick={alerts}>{t('w.run')}</button></div>
+    <div className="work"><h4>{t('w.quality')}</h4><p>{t('w.qualityd')}</p><button className="b" disabled={busy} onClick={quality}>{t('w.run')}</button></div>
+    <div className="work"><h4>{t('w.export')}</h4><p>{t('w.exportd')}</p><button className="g" onClick={exp}>CSV</button></div>
+    <div className="work wide"><h4>➕ {t('w.add')}</h4><AddData /></div></div>
     {out && <div className="card">{out.error ? <p className="err">{out.error}</p> : <>
       <h3>{out.title}</h3>{out.text && <p>{out.text}</p>}
       {out.cols && (out.rows.length ? <div className="twrap"><table><thead><tr>{out.cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
@@ -49,12 +57,12 @@ function WorkTab() {
 }
 
 export default function AiPanel({ open, onClose }) {
-  const { api, t, lang, prefs, toast, villages, canEdit, reloadVillages } = useCtx();
+  const { api, t, lang, prefs, toast, villages, canEdit, reloadVillages, toggleNav } = useCtx();
   const fileRef = useRef();
   const [mode, setMode] = useState('chat'), [threads, setThreads] = useState(load), [tid, setTid] = useState(null);
   const [files, setFiles] = useState([]), [plus, setPlus] = useState(false), [sub, setSub] = useState(''), [recent, setRecent] = useState([]);
   const [q, setQ] = useState(''), [busy, setBusy] = useState(false), [listening, setListening] = useState(false), [filter, setFilter] = useState(''), [side, setSide] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('edi_ai_side') === '0'; } catch { return false; } });
+  const [collapsed, setCollapsed] = useState(false);
   const [projects, setProjects] = useState(loadP), [newPid, setNewPid] = useState(''), [pname, setPname] = useState(''), [pinstr, setPinstr] = useState('');
   const [custom, setCustom] = useState(loadC), [custOpen, setCustOpen] = useState(false), [shareOpen, setShareOpen] = useState(false), [apiSt, setApiSt] = useState(null);
   const end = useRef(), taRef = useRef();
@@ -63,9 +71,10 @@ export default function AiPanel({ open, onClose }) {
   useEffect(() => { const sync = () => setThreads(load()); window.addEventListener('edi-threads', sync); return () => window.removeEventListener('edi-threads', sync); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs.length, busy, mode]);
   useEffect(() => { if (open && apiSt === null) api.get('/ai/status').then(setApiSt).catch(() => setApiSt({ enabled: false })); }, [open]);
+  useEffect(() => { if (open) { setCollapsed(false); setSide(false); } }, [open]);   // always opens with the chat sidebar visible
   const toggleSide = () => {
     if (window.innerWidth <= 820) { setSide(v => !v); return; }
-    setCollapsed(v => { try { localStorage.setItem('edi_ai_side', v ? '1' : '0'); } catch { /* ignore */ } return !v; });
+    setCollapsed(v => !v);
   };
   useEffect(() => {
     const f = e => {
@@ -188,6 +197,7 @@ export default function AiPanel({ open, onClose }) {
         <div className="ai-left">
           <button className="icon-btn m-back" onClick={onClose} aria-label={t('ai.back')}>←</button>
           <button className="icon-btn" onClick={toggleSide} aria-label={t('ai.hideSide')} title={t('ai.hideSide') + ' (Ctrl+B)'}>{IC.side}</button>
+          <button className="icon-btn desk-only" onClick={toggleNav} aria-label={t('nav.toggle')} title={t('nav.toggle')}>☰</button>
           <h3>{t('ai')}</h3>
         </div>
         <div className="ai-modes"><button className={mode === 'chat' ? 'active' : ''} onClick={() => setMode('chat')}>{t('ai.chat')}</button><button className={mode === 'work' ? 'active' : ''} onClick={() => setMode('work')}>{t('ai.work')}</button></div>

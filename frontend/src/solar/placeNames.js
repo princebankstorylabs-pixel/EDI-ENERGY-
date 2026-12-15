@@ -6,14 +6,16 @@ import L from 'leaflet';
 import { esc } from '../lib.js';
 
 const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-const RANK = { city: 0, town: 1, village: 2, suburb: 3, hamlet: 3 };
+const RANK = { city: 0, town: 1, village: 2, suburb: 3, neighbourhood: 3, quarter: 3, locality: 3, hamlet: 3, street: 5 };
 
 // which kinds of place to ask for at this zoom (zoomed out = only big places, zoomed in = villages and hamlets)
 export function typesFor(z, skipBig) {
   const t = [];
   if (!skipBig) { if (z >= 4.5) t.push('city'); if (z >= 7) t.push('town'); }
   if (z >= 9.5) t.push('village');
-  if (z >= 12) t.push('hamlet', 'suburb');
+  if (z >= 12) t.push('hamlet');
+  if (z >= 13.5) t.push('suburb', 'neighbourhood', 'quarter', 'locality');   // mohalla / colony names
+  if (z >= 15.5) t.push('street');                                       // gali / road names
   return t;
 }
 export function pickName(tags, lang) {
@@ -21,21 +23,34 @@ export function pickName(tags, lang) {
   return tags['name:en'] || tags.int_name || tags.name || '';
 }
 
-async function overpass(types, b, signal) {
-  const q = `[out:json][timeout:25];node["place"~"^(${types.join('|')})$"]["name"](${b.getSouth().toFixed(4)},${b.getWest().toFixed(4)},${b.getNorth().toFixed(4)},${b.getEast().toFixed(4)});out body 700;`;
+function toNodes(els) {
+  const out = [];
+  for (const e of els) {
+    const tags = e.tags || {}, c = e.lat != null ? e : (e.center || {});
+    if (c.lat == null) continue;
+    out.push({ id: e.id != null && typeof e.id === 'string' ? e.id : (e.type ? e.type[0] : 'n') + e.id, lat: c.lat, lon: c.lon, place: tags.place || (tags.highway ? 'street' : ''), tags });
+  }
+  return out;
+}
+
+// direct call to OpenStreetMap (only used if our own server cannot answer)
+async function overpassDirect(types, b, signal) {
+  const box = `${b.getSouth().toFixed(4)},${b.getWest().toFixed(4)},${b.getNorth().toFixed(4)},${b.getEast().toFixed(4)}`, pk = types.filter(x => x !== 'street');
+  const parts = (pk.length ? [`node["place"~"^(${pk.join('|')})$"]["name"](${box});`] : []).concat(types.includes('street') ? [`way["highway"]["name"](${box});`] : []);
+  const q = `[out:json][timeout:25];(${parts.join('')});out center 900;`;
   let last;
   for (const ep of ENDPOINTS) {
     try {
       const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return (await r.json()).elements || [];
+      return toNodes((await r.json()).elements || []);
     } catch (e) { if (e.name === 'AbortError') throw e; last = e; }
   }
   throw last;
 }
 
 // getOpts() -> { lang, skipBig }   onStatus('busy' | 'ok' | 'err')
-export function createPlaceNames(map, getOpts, onStatus) {
+export function createPlaceNames(map, getOpts, onStatus, fetcher) {
   const group = L.layerGroup().addTo(map);
   const nodes = new Map();
   let on = false, timer = null, ctl = null, last = null;
@@ -55,7 +70,7 @@ export function createPlaceNames(map, getOpts, onStatus) {
     const used = [];   // screen boxes already taken -> no overlapping labels
     let shown = 0;
     for (const { n, name } of list) {
-      if (shown >= 260) break;
+      if (shown >= 320) break;
       const p = map.latLngToContainerPoint([n.lat, n.lon]), w = name.length * 7 + 10, hgt = 16;
       const box = [p.x - w / 2, p.y - hgt / 2, p.x + w / 2, p.y + hgt / 2];
       if (used.some(u => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) continue;
@@ -75,9 +90,11 @@ export function createPlaceNames(map, getOpts, onStatus) {
     ctl = new AbortController();
     onStatus && onStatus('busy');
     try {
-      const els = await overpass(types, area, ctl.signal);
+      let els;
+      try { els = fetcher ? toNodes(await fetcher(types, area, ctl.signal)) : await overpassDirect(types, area, ctl.signal); }
+      catch (e) { if (e.name === 'AbortError' || !fetcher) throw e; els = await overpassDirect(types, area, ctl.signal); }
       if (nodes.size > 6000) nodes.clear();
-      for (const e of els) if (e.lat != null && e.tags && e.tags.place) nodes.set(e.id, { lat: e.lat, lon: e.lon, place: e.tags.place, tags: e.tags });
+      for (const e of els) if (e.place && e.tags.name) nodes.set(e.id, e);
       last = { key, bounds: area };
       onStatus && onStatus('ok');
       draw();

@@ -1,3 +1,4 @@
+import time
 import csv, io, os
 from collections import Counter
 from contextlib import asynccontextmanager
@@ -470,6 +471,52 @@ def ask(a: Ask, u=Depends(require_user)):
 def ai_status(u=Depends(require_user)):
     """Is an AI API key configured on the server? (never returns the key itself)"""
     return {"enabled": llm.enabled(), "provider": llm.provider()}
+
+# ---------- village / town / street NAMES for the map (OpenStreetMap via Overpass, cached) ----------
+_PLACE_KINDS = {"city", "town", "village", "hamlet", "suburb", "neighbourhood", "quarter", "locality"}
+_OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter")
+_places_cache: dict = {}
+
+@app.get("/api/places")
+def places(s: float, w: float, n: float, e: float, types: str = Query("", max_length=160), u=Depends(require_user)):
+    """Named places inside a map box. The browser asks us (not OpenStreetMap directly) so results are cached and the map keeps working when one Overpass server is busy."""
+    import httpx
+    kinds = sorted({k for k in types.split(",") if k in _PLACE_KINDS or k == "street"})
+    if not kinds:
+        return {"elements": []}
+    if not (-90 <= s < n <= 90 and -180 <= w < e <= 180):
+        raise HTTPException(422, "Bad map box")
+    limit = 40.0 if set(kinds) <= {"city", "town"} else 3.0
+    if n - s > limit or e - w > limit:
+        raise HTTPException(422, "Zoom in to see these names")
+    key = (round(s, 2), round(w, 2), round(n, 2), round(e, 2), tuple(kinds))
+    hit = _places_cache.get(key)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return {"elements": hit[1]}
+    box = f"{s:.4f},{w:.4f},{n:.4f},{e:.4f}"
+    pk = [k for k in kinds if k != "street"]
+    parts = ([f'node["place"~"^({"|".join(pk)})$"]["name"]({box});'] if pk else []) + (['way["highway"]["name"](' + box + ');'] if "street" in kinds else [])
+    q = f'[out:json][timeout:25];({"".join(parts)});out center 900;'
+    last = None
+    for ep in _OVERPASS:
+        try:
+            r = httpx.post(ep, data={"data": q}, headers={"User-Agent": "EDI-Energy/1.0 (energy dignity intelligence map)"}, timeout=35)
+            r.raise_for_status()
+            out = []
+            for el in r.json().get("elements", []):
+                t = el.get("tags") or {}
+                c = el if el.get("lat") is not None else (el.get("center") or {})
+                if c.get("lat") is None:
+                    continue
+                keep = {k: t[k] for k in ("name", "name:hi", "name:en", "int_name", "place", "highway", "population") if k in t}
+                out.append({"id": f'{el["type"][0]}{el["id"]}', "lat": c["lat"], "lon": c["lon"], "tags": keep})
+            if len(_places_cache) > 400:
+                _places_cache.clear()
+            _places_cache[key] = (time.time(), out)
+            return {"elements": out}
+        except Exception as ex:   # try the next server
+            last = ex
+    raise HTTPException(502, f"Place-name service is busy ({last.__class__.__name__}). Try again in a minute.")
 
 @app.post("/api/ai/attach")
 async def ai_attach(file: UploadFile = File(...), question: str = Query("", max_length=500), u=Depends(require_user)):

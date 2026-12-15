@@ -46,6 +46,8 @@ export default function App() {
   const [prefs, setPrefsS] = useState(loadPrefs);
   const [user, setUser] = useState(null), [villages, setVillages] = useState([]);
   const [page, setPage] = useState('energyDash'), [rev, setRev] = useState(0), [modal, setModal] = useState(null);
+  const [navHidden, setNavHidden] = useState(() => read('edi_nav', '1') === '0');
+  const toggleNav = useCallback(() => setNavHidden(v => { write('edi_nav', v ? '1' : '0'); return !v; }), []);
   const [aiOpen, setAiOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [pop, setPop] = useState(false);
   const [openG, setOpenG] = useState(0), [filter, setFilter] = useState(''), [toastMsg, setToastMsg] = useState('');
   const [sysDark, setSysDark] = useState(() => { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return true; } });
@@ -71,7 +73,7 @@ export default function App() {
 
   const me = user || { username: '…', role: '' };
   const ctx = { api, t, lang: prefs.lang, prefs, theme: eff, flipTheme, setPrefs, user: me, isAdmin: me.role === 'admin', canEdit: ['admin', 'data_manager'].includes(me.role), villages, reloadVillages, refresh: () => setRev(r => r + 1),
-    toast, showModal: setModal, closeModal: () => setModal(null), logout };
+    toast, showModal: setModal, closeModal: () => setModal(null), logout, navHidden, toggleNav };
 
   const go = p => { document.body.classList.remove('nav-open'); setAiOpen(false); setPage(p); };
   const f = filter.trim().toLowerCase();
@@ -81,7 +83,7 @@ export default function App() {
   const Page = PAGES[page];
   const initial = (me.username || '?').slice(0, 1).toUpperCase();
 
-  return (<Ctx.Provider value={ctx}><div className="workspace">
+  return (<Ctx.Provider value={ctx}><div className={'workspace' + (navHidden ? ' nav-hidden' : '')}>
     <aside className="sidebar">
       <div className="brand"><Logo size={22} /><div><strong translate="no">{t('app')}</strong><small>{t('tagline')}</small></div></div>
       <button className="ai-open" onClick={() => { setAiOpen(true); document.body.classList.remove('nav-open'); }}>{BOLT(18)}<span>{t('ai')}</span></button>
@@ -104,6 +106,7 @@ export default function App() {
     <main>
       <div className="topbar">
         <button className="m-menu" aria-label={t('menu')} onClick={() => document.body.classList.add('nav-open')}>☰</button>
+        <button className="icon-btn nav-toggle" onClick={toggleNav} aria-label={t('nav.toggle')} title={t('nav.toggle')}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></svg></button>
         <div className="tb-title"><h2>{title}</h2><p>{t('hello')}, {me.username}</p></div>
         <button className="icon-btn theme-btn" onClick={flipTheme} title={eff === 'dark' ? t('theme.toLight') : t('theme.toDark')} aria-label={eff === 'dark' ? t('theme.toLight') : t('theme.toDark')}>{eff === 'dark' ? '☀️' : '🌙'}</button>
         <span className="pillbox">{me.username}</span>
