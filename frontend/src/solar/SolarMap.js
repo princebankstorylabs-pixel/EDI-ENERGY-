@@ -19,7 +19,7 @@ const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/Map
 // NOTE: 'native' = highest zoom where Esri really has tiles for rural India. Beyond it Esri sends a "Map data not yet available" picture, so we stop asking for
 // new tiles there and Leaflet just enlarges the last good tile (maxZoom 20 still lets the person zoom in).
 // MapTiler (needs a key). The key is public in any browser map, so in MapTiler > API keys > EDIT set "Allowed HTTP origins" to your site so nobody else can use it.
-const MT_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_MAPTILER_KEY) || '';
+const MT_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_MAPTILER_KEY) || 'n1QCnlxCMVFxzu97sZCY';
 const MT = n => `https://api.maptiler.com/maps/${n}/{z}/{x}/{y}.png?key=${MT_KEY}&language=en`;
 // Extra map layers (free, no key). Each one is switched on/off from the Layers panel on the map.
 const OVERLAYS = {
@@ -120,9 +120,9 @@ export default function SolarMap() {
   const [names, setNames] = useState(true), [namesSt, setNamesSt] = useState('ok'), pnRef = useRef(null);
   const [sugg, setSugg] = useState({ local: [], online: [], busy: false, err: false });
   const def = LAYER_BY_KEY[layer], B = base === 'map' && mtBad ? MAP_FALLBACK : BASES[base], opacity = alpha ?? 0;   // colour overlay starts at 0 (hidden); the person raises the slider to see it
-  live.current = { t, lang, layer, rows, api, skipBig: lang === 'en' && !!BASES[base].labels };
+  live.current = { t, lang, layer, rows, api, skipBig: lang === 'en' && !!BASES[base].labels, hiBelow: lang === 'en' && base === 'map' };
   // MapTiler's English street map already prints place names; everywhere else (Hindi, satellite, terrain, light, dark) we add our own village/town/city names
-  const namesOn = names && (base !== 'map' || lang !== 'en' || tilesBad);   // ONE language only: the English street map already prints English names
+  const namesOn = names;   // on the English street map these are the Hindi names, printed under the English ones (like Google Maps)
   const located = useMemo(() => rows.filter(r => r.lat != null && r.lon != null), [rows]);
 
   // ---- popups ----
@@ -185,7 +185,7 @@ export default function SolarMap() {
       }
       showAt(e.latlng.lat, e.latlng.lng, '', null, false);
     });
-    pnRef.current = createPlaceNames(m, () => ({ lang: live.current.lang, skipBig: live.current.skipBig }), st => setNamesSt(st),
+    pnRef.current = createPlaceNames(m, () => ({ lang: live.current.lang, skipBig: live.current.skipBig, hiBelow: live.current.hiBelow }), st => setNamesSt(st),
       (types, b, signal) => live.current.api(`/places?s=${b.getSouth().toFixed(4)}&w=${b.getWest().toFixed(4)}&n=${b.getNorth().toFixed(4)}&e=${b.getEast().toFixed(4)}&types=${types.join(',')}`, { signal }).then(r => r.json()).then(j => j.elements));
     let fitted = false;   // fit the whole of India once the box has a real size (leaves room for the search bar above and the legend below)
     const fit = () => {

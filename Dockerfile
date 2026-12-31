@@ -15,6 +15,8 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend backend
 COPY --from=fe /fe/dist frontend/dist
 ENV PORT=8000
-# fictional sample villages when the database is empty; set SEED_DEMO=0 on the server once you have real data
+# set SEED_DEMO=1 only if you want the fictional sample villages
 ENV SEED_DEMO=0
+# load the bundled Census 2011 records (reloaded automatically after every redeploy)
+ENV LOAD_CENSUS=1
 CMD uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT}

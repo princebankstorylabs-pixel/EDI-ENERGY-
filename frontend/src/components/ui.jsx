@@ -17,12 +17,15 @@ export const Kpi = ({ icon, label, value, tone }) => (
   <div className="card kpi"><span className="ico">{icon}</span><b style={tone ? { color: tone } : null}>{value}</b><span>{label}</span></div>);
 
 // cols: [header, key | (row)=>node, className?]
+// Large lists (10,000+ census records) would freeze the browser, so only the first MAX_ROWS are drawn.
+const MAX_ROWS = 700;
 export function Table({ rows, cols, empty }) {
   const { t } = useCtx();
   if (!rows || !rows.length) return <div className="empty">{empty || t('noRecords')}</div>;
   return (<div className="twrap"><table><thead><tr>{cols.map((c, i) => <th key={i} className={c[2]}>{c[0]}</th>)}</tr></thead>
-    <tbody>{rows.map((r, ri) => <tr key={r.id ?? ri}>{cols.map((c, i) =>
-      <td key={i} className={c[2]}>{typeof c[1] === 'function' ? c[1](r) : r[c[1]]}</td>)}</tr>)}</tbody></table></div>);
+    <tbody>{rows.slice(0, MAX_ROWS).map((r, ri) => <tr key={r.id ?? ri}>{cols.map((c, i) =>
+      <td key={i} className={c[2]}>{typeof c[1] === 'function' ? c[1](r) : r[c[1]]}</td>)}</tr>)}</tbody></table>
+    {rows.length > MAX_ROWS && <small className="muted">Showing {MAX_ROWS} of {rows.length}. Use search or filters to find others.</small>}</div>);
 }
 
 export const Field = ({ label, children }) => <label className="fld"><span>{label}</span>{children}</label>;

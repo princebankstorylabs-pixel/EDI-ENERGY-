@@ -149,7 +149,7 @@ export function Reports() {
     {canEdit && <button className="g" onClick={snap}>Save score snapshots</button>}</span>;
   return (<><Exp />
     <Panel title="State report" actions={actions}>
-      <Table rows={st} cols={[['State', 'state'], ['Villages', 'villages'], ['Population', 'population'], ['EDI (weighted)', r => num(r.edi)], ['Rated', r => `${r.rated}/${r.villages}`], ['Verified', r => `${r.verified}/${r.villages}`]]} /></Panel>
+      <Table rows={st} cols={[['State', 'state'], ['Villages', 'villages'], ['Population', 'population'], ['Power kWh/person (state, 2024-25)', r => num(r.power_kwh_per_person)], ['EDI (weighted)', r => num(r.edi)], ['Rated', r => `${r.rated}/${r.villages}`], ['Verified', r => `${r.verified}/${r.villages}`]]} /></Panel>
     <Panel title="District report"><div className="fl no-print"><StateSelect value={state} onChange={setState} /></div>
       <Table rows={di.map((r, i) => ({ ...r, id: i }))} cols={[['State', 'state'], ['District', 'district'], ['Villages', 'villages'], ['Population', 'population'], ['EDI (weighted)', r => num(r.edi)],
         ['Critical', r => r.critical], ['Rated', r => `${r.rated}/${r.villages}`], ['Verified', r => `${r.verified}/${r.villages}`], ['Avg confidence', r => <ConfBar v={r.avg_confidence} />]]} />

@@ -1,4 +1,4 @@
-import os, sqlite3
+import csv, os, sqlite3
 from pathlib import Path
 from .auth import hash_pw
 
@@ -29,6 +29,31 @@ def seed_demo(c):
                   (n, s, "Demo District " + s[-1], la, lo, p, a, r, f, h, e, kw, cost, "DEMO - fictional, not real data", ""))
     return len(DEMO)
 
+CENSUS_SOURCE = "Census of India 2011 (PCA)"
+CENSUS_FILE = ROOT / "data" / "census2011.csv"
+
+
+def seed_census(c):
+    """Real Census 2011 population: all India towns + Deoria villages. Energy indicators stay NULL (not in the Census file).
+    Runs only while no census record exists; villages already in the table are not added twice."""
+    if c.execute("SELECT 1 FROM villages WHERE source=?", (CENSUS_SOURCE,)).fetchone():
+        return 0
+    have = {tuple(r) for r in c.execute("SELECT name, state, district FROM villages")}
+    with open(CENSUS_FILE, encoding="utf-8", newline="") as f:
+        new = [(r["name"], r["state"], r["district"], int(r["population"]))
+               for r in csv.DictReader(f) if (r["name"], r["state"], r["district"]) not in have]
+    # the indicator columns have DEFAULT 0 in the schema, so NULL is written explicitly ("missing" is never zero)
+    c.executemany("INSERT INTO villages(name,state,district,population,access_pct,supply_hours,cost_pct_income,"
+                  "clean_cooking_pct,equity_pct,source,data_date,verified) "
+                  "VALUES(?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,'2011-03-01',0)",
+                  [(*r, CENSUS_SOURCE) for r in new])
+    if not c.execute("SELECT 1 FROM sources WHERE name=?", (CENSUS_SOURCE,)).fetchone():
+        c.execute("INSERT INTO sources(name,organization,url,geo_level,update_frequency,notes) VALUES(?,?,?,?,?,?)",
+                  (CENSUS_SOURCE, "Office of the Registrar General, India", "https://censusindia.gov.in/nada/index.php/catalog/42559",
+                   "village", "10 years", "Population only. All India towns; villages of Deoria district only."))
+    return len(new)
+
+
 def init_db():
     c = conn()
     c.executescript((ROOT / "schema.sql").read_text())
@@ -38,10 +63,12 @@ def init_db():
                      ("expected_impact", "REAL DEFAULT 1")):
         if col not in have:
             c.execute(f"ALTER TABLE villages ADD COLUMN {col} {ddl}")
-    user, pw = os.environ.get("ADMIN_USER", "").strip().lower(), os.environ.get("ADMIN_PASSWORD", "")
-    if user and len(pw) >= 10 and not c.execute("SELECT 1 FROM users WHERE lower(username)=?", (user,)).fetchone():
+    user, pw = os.environ.get("ADMIN_USER"), os.environ.get("ADMIN_PASSWORD", "")
+    if user and len(pw) >= 10 and not c.execute("SELECT 1 FROM users").fetchone():
         c.execute("INSERT INTO users VALUES(?,?,?)", (user, hash_pw(pw), "admin"))
     if os.environ.get("SEED_DEMO") == "1":
         seed_demo(c)
+    if os.environ.get("LOAD_CENSUS") == "1":
+        seed_census(c)
     c.commit()
     c.close()

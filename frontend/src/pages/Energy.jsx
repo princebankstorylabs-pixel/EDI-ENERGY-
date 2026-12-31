@@ -63,7 +63,7 @@ export function Planning() {
       {err && <p className="err">{err}</p>}
       {res && <><p><b>Spent ₹{res.spent_lakh} lakh</b> · left ₹{res.left_lakh} lakh · population covered {res.population_covered.toLocaleString()} <span className="tag">{res.label}</span></p>
         <Table rows={res.selected} cols={[['Village', 'name'], ['State', 'state'], ['EDI', 'edi'], ['Pop.', 'population'], ['Solar kW', 'solar_kw'], ['Cost ₹L', 'cost_lakh'], ['Score', 'score'], ['Conf.', 'confidence']]} empty="No village fits this budget." />
-        {res.skipped_no_cost.length > 0 && <small className="muted">Not ranked (project cost or EDI data missing): {res.skipped_no_cost.join(', ')}</small>}
+        {res.skipped_no_cost.length > 0 && <small className="muted">Not ranked (project cost or EDI data missing): {res.skipped_no_cost.slice(0, 20).join(', ')}{res.skipped_no_cost.length > 20 && ` … (+${res.skipped_no_cost.length - 20})`}</small>}
         <small className="muted"><br />{res.assumptions}</small></>}
     </Panel>
     <Panel title="Solar & Grid Planning – priority list">

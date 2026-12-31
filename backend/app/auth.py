@@ -24,12 +24,11 @@ def make_token(user, role, ttl=8 * 3600):
     return body + "." + _sign(body)
 
 def login_user(username, password, conn):
-    username = username.strip().lower()
     now = time.time()
     _fails[username] = [t for t in _fails[username] if now - t < 300]
     if len(_fails[username]) >= 5:
         raise HTTPException(429, "Too many attempts. Wait 5 minutes.")
-    row = conn.execute("SELECT * FROM users WHERE lower(username)=?", (username,)).fetchone()
+    row = conn.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
     if not row or not check_pw(password, row["pw_hash"]):
         _fails[username].append(now)
         raise HTTPException(401, "Invalid credentials")

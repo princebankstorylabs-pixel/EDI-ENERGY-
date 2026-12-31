@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
-from . import ai_engine, backup, database as db, llm, outages, scoring, solar
+from . import ai_engine, backup, database as db, llm, outages, power, scoring, solar
 from .auth import ROLES, check_pw, hash_pw, login_user, make_token, require_roles, require_user
 
 # Roles: admin = everything | data_manager = edit villages / sources / import | analyst, researcher = read + analysis | viewer = read
@@ -131,13 +131,10 @@ def login(b: Login):
 
 @app.post("/api/auth/register")
 def register(b: Register):
-    """Self sign-up creates a read-only 'viewer'. Off by default; set ALLOW_SIGNUP=1 on the server to switch it on."""
-    if os.environ.get("ALLOW_SIGNUP", "0") != "1":
+    """Self sign-up creates a read-only 'viewer'. Set ALLOW_SIGNUP=0 on the server to switch it off."""
+    if os.environ.get("ALLOW_SIGNUP", "1") != "1":
         raise HTTPException(403, "Sign-up is disabled")
     name = b.username.strip().lower()
-    reserved = os.environ.get("ADMIN_EMAILS", "") + "," + os.environ.get("ADMIN_USER", "")
-    if name in {x.strip().lower() for x in reserved.split(",") if x.strip()}:
-        raise HTTPException(403, "This email is reserved. Ask the administrator.")
     c = db.conn()
     try:
         if c.execute("SELECT 1 FROM users WHERE lower(username)=?", (name,)).fetchone():
@@ -240,10 +237,7 @@ def del_village(vid: int, u=Depends(require_editor)):
 
 @app.post("/api/villages/import")
 async def import_csv(file: UploadFile = File(...), u=Depends(require_editor)):
-    try:
-        text = (await file.read()).decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise HTTPException(400, "File is not UTF-8. In Excel use Save As > CSV UTF-8, then upload again.")
+    text = (await file.read()).decode("utf-8-sig")
     ok, errors = 0, []
     c = db.conn()
     for i, row in enumerate(csv.DictReader(io.StringIO(text)), start=2):
@@ -339,7 +333,7 @@ def group_report(rows, keyf):
 def state_report(u=Depends(require_user)):
     out = []
     for s, v in sorted(group_report(rows_all(), lambda r: r["state"]).items()):
-        out.append({"state": s, "villages": len(v), "population": sum(x["population"] for x in v), "edi": scoring.wavg(v),
+        out.append({"state": s, "power_kwh_per_person": power.KWH.get(s), "villages": len(v), "population": sum(x["population"] for x in v), "edi": scoring.wavg(v),
                     "rated": sum(1 for x in v if scoring.edi(x) is not None), "verified": sum(1 for x in v if x["verified"]),
                     "note": "experimental score"})
     return out
@@ -559,8 +553,8 @@ def export_xlsx(u=Depends(require_user)):
           [[r["name"], r["state"], r["district"], r["population"], r["access_pct"], r["supply_hours"], r["cost_pct_income"],
             r["clean_cooking_pct"], r["equity_pct"], r["edi"], r["level"], r["status"], r["confidence"], r["confidence_score"],
             r["freshness"], r["source"], r["data_date"], "yes" if r["verified"] else "no"] for r in data], first=True)
-    sheet("States", ["State", "Villages", "Population", "EDI (weighted)", "Rated", "Verified"],
-          [[x["state"], x["villages"], x["population"], x["edi"], x["rated"], x["verified"]] for x in state_report(u)])
+    sheet("States", ["State", "Villages", "Population", "EDI (weighted)", "Rated", "Verified", f"Power available kWh/person ({power.YEAR}, state)"],
+          [[x["state"], x["villages"], x["population"], x["edi"], x["rated"], x["verified"], x["power_kwh_per_person"]] for x in state_report(u)])
     sheet("Districts", ["State", "District", "Villages", "Population", "EDI (weighted)", "Rated", "Verified", "Critical", "Avg confidence"],
           [[x["state"], x["district"], x["villages"], x["population"], x["edi"], x["rated"], x["verified"], x["critical"], x["avg_confidence"]]
            for x in district_report("", u)])

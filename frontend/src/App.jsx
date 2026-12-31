@@ -83,8 +83,6 @@ export default function App() {
   const title = t(NAV.flatMap(g => g[1]).find(x => x[1] === page)?.[0] || 'app');
   const Page = PAGES[page];
   const initial = (me.username || '?').slice(0, 1).toUpperCase();
-  // name for the greeting: the part before @, without numbers (kumar.prince12@x.com -> Kumar Prince)
-  const shortName = me.username.split('@')[0].replace(/\d+/g, ' ').split(/[._\-\s]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') || me.username;
 
   return (<Ctx.Provider value={ctx}><div className={'workspace' + (navHidden ? ' nav-hidden' : '')}>
     <aside className="sidebar">
@@ -102,7 +100,7 @@ export default function App() {
           <div className="ph"><b>{me.username}</b><small>{me.role ? t('r.' + me.role) : ''}</small></div>
           <button className="pi" onClick={() => { setPop(false); setSettingsOpen(true); }}>⚙️ {t('n.settings')}</button>
           <button className="pi red" onClick={logout}>🚪 {t('logout')}</button></div>}
-        <button className="acct" onClick={() => setPop(!pop)} aria-expanded={pop}><span className="avatar">{initial}</span><span style={{ minWidth: 0, textAlign: 'left' }}><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', fontSize: 12 }}>{me.username}</b><small>{me.role ? t('r.' + me.role) : ''}</small></span></button>
+        <button className="acct" onClick={() => setPop(!pop)} aria-expanded={pop}><span className="avatar">{initial}</span><span><b>{me.username}</b><small>{me.role ? t('r.' + me.role) : ''}</small></span></button>
       </div>
     </aside>
     <div className="m-backdrop" onClick={() => document.body.classList.remove('nav-open')} />
@@ -110,8 +108,9 @@ export default function App() {
       <div className="topbar">
         <button className="m-menu" aria-label={t('menu')} onClick={() => document.body.classList.add('nav-open')}>☰</button>
         <button className="icon-btn nav-toggle" onClick={toggleNav} aria-label={t('nav.toggle')} title={t('nav.toggle')}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></svg></button>
-        <div className="tb-title"><h2>{title}</h2><p>{t('hello')}, {shortName}</p></div>
+        <div className="tb-title"><h2>{title}</h2><p>{t('hello')}, {me.username}</p></div>
         <button className="icon-btn theme-btn" onClick={flipTheme} title={eff === 'dark' ? t('theme.toLight') : t('theme.toDark')} aria-label={eff === 'dark' ? t('theme.toLight') : t('theme.toDark')}>{eff === 'dark' ? '☀️' : '🌙'}</button>
+        <span className="pillbox">{me.username}</span>
       </div>
       <div className="content"><div key={`${page}-${rev}`}><Page /></div></div>
     </main>

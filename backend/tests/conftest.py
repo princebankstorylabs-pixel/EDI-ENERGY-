@@ -1,5 +1,3 @@
-import os
-os.environ.setdefault("ALLOW_SIGNUP", "1")  # sign-up is off by default in the app
 import os, tempfile
 
 # One shared test database and admin account for every test file (set before the app is imported).

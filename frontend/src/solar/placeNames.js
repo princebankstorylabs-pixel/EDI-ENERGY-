@@ -58,12 +58,12 @@ export function createPlaceNames(map, getOpts, onStatus, fetcher) {
   function draw() {
     group.clearLayers();
     if (!on) return;
-    const { lang, skipBig } = getOpts(), z = map.getZoom(), want = new Set(typesFor(z, skipBig));
+    const { lang, skipBig, hiBelow } = getOpts(), z = map.getZoom(), want = new Set(typesFor(z, skipBig));
     if (!want.size) return;
     const bounds = map.getBounds(), list = [];
     for (const n of nodes.values()) {
       if (!want.has(n.place) || !bounds.contains([n.lat, n.lon])) continue;
-      const name = pickName(n.tags, lang);
+      const name = hiBelow ? n.tags['name:hi'] || '' : pickName(n.tags, lang);
       if (name) list.push({ n, name });
     }
     list.sort((a, b) => (RANK[a.n.place] ?? 4) - (RANK[b.n.place] ?? 4) || (+b.n.tags.population || 0) - (+a.n.tags.population || 0));
@@ -75,7 +75,7 @@ export function createPlaceNames(map, getOpts, onStatus, fetcher) {
       const box = [p.x - w / 2, p.y - hgt / 2, p.x + w / 2, p.y + hgt / 2];
       if (used.some(u => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) continue;
       used.push(box); shown += 1;
-      L.marker([n.lat, n.lon], { icon: L.divIcon({ className: 'sm-lab-wrap', html: `<span class="sm-lab sm-lab-pl sm-pl-${n.place}">${esc(name)}</span>`, iconSize: [0, 0] }), pane: 'labelsPane', interactive: false, keyboard: false }).addTo(group);
+      L.marker([n.lat, n.lon], { icon: L.divIcon({ className: 'sm-lab-wrap', html: `<span class="sm-lab sm-lab-pl sm-pl-${n.place}${hiBelow ? ' sm-below' : ''}">${esc(name)}</span>`, iconSize: [0, 0] }), pane: 'labelsPane', interactive: false, keyboard: false }).addTo(group);
     }
   }
 

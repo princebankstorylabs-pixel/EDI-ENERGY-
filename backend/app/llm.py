@@ -22,12 +22,6 @@ GENERAL = ("You are the AI assistant inside EDI Energy (Energy Dignity Intellige
            "general information and suggest a qualified professional.")
 
 
-# a space or new line pasted with the key in Render breaks the request, so remove it
-for _k in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY"):
-    if os.environ.get(_k):
-        os.environ[_k] = os.environ[_k].strip().strip('"').strip("'")
-
-
 class LLMError(Exception):
     pass
 
@@ -113,8 +107,8 @@ def _call(system, user, post=None):
             text = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
     except LLMError:
         raise
-    except Exception as ex:
-        raise LLMError(f"Could not reach the AI service ({ex.__class__.__name__})")   # class name only, never the key
+    except Exception:
+        raise LLMError("Could not reach the AI service")
     text = text.strip()
     if not text:
         raise LLMError("The AI service returned an empty answer (possibly blocked by its safety filter)")
