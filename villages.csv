@@ -1,0 +1,3 @@
+name,state,district,lat,lon,population,access_pct,supply_hours,cost_pct_income,clean_cooking_pct,equity_pct,solar_kw,project_cost_lakh,expected_impact,source,data_date,verified
+Chandpar,Uttar Pradesh,Deoria,,,1757,,,,,,,,,Census 2011 via villageinfo.in,2011,false
+Chandpalia,Uttar Pradesh,Deoria,,,1323,,,,,,,,,Census 2011 via villageinfo.in,2011,false
