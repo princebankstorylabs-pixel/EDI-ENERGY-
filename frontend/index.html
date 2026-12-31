@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="EDI ENERGY - Energy Dignity Intelligence" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>EDI ENERGY</title>
+    <script>
+      /* apply the saved theme before first paint so there is no dark/light flash */
+      try { var m = localStorage.getItem('edi_theme') || 'dark', d = document.documentElement;
+        if (m === 'system') m = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        d.dataset.theme = m === 'light' ? 'light' : 'dark'; d.style.colorScheme = d.dataset.theme; } catch (e) {}
+    </script>
+    <style>
+      html, body { margin: 0; background: #000; }
+      html[data-theme=light], html[data-theme=light] body { background: #F5F5F5; }
+      html[data-theme=light] .boot { background: #F5F5F5; color: #111; }
+      html[data-theme=light] .boot-logo { background: #111; }
+      .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+      .boot-logo { width: 72px; height: 72px; border-radius: 20px; background: #111; display: flex; align-items: center; justify-content: center; animation: bootpulse 1.4s ease-in-out infinite; }
+      .boot-name { font-size: 13px; letter-spacing: .2em; font-weight: 600; opacity: .85; }
+      @keyframes bootpulse { 0%, 100% { transform: scale(1); opacity: .7; } 50% { transform: scale(1.08); opacity: 1; } }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot" role="status" aria-label="Loading">
+        <div class="boot-logo"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#FF7A1A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <div class="boot-name" translate="no">EDI ENERGY</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
