@@ -11,8 +11,7 @@ Energy-only app with the APNA BUSINESS look: black and white theme, orange accen
 * All APNA BUSINESS accounting features (GST, invoices, stock, ledger, companies) are removed.
 
 ## Deploy on Render (Docker)
-Environment variables: `ADMIN_USER`, `ADMIN_PASSWORD` (10+ chars), `SECRET_KEY`, optional `SEED_DEMO=1` (demo data, off by default), `ALLOW_SIGNUP=1` (public sign-up, off by default),
-`VITE_MAPTILER_KEY` (map tiles; no key is stored in the code).
+Environment variables: `ADMIN_USER`, `ADMIN_PASSWORD` (10+ chars), `SECRET_KEY`, optional `SEED_DEMO=1`.
 Health check path: `/api/health`. Leave Docker Command empty.
 
 ## Local
